@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<!--
+================= Android WebView Hook (Kotlin) =================
+ضع هذا الملف في app/src/main/assets/index.html
+Manifest:  <uses-permission android:name="android.permission.INTERNET"/>
+Gradle:    implementation("androidx.webkit:webkit:1.12.1")
+
+class MainActivity : AppCompatActivity() {
+  private lateinit var web: WebView
+  override fun onCreate(s: Bundle?) {
+    super.onCreate(s)
+    web = WebView(this); setContentView(web)
+    web.settings.javaScriptEnabled = true
+    web.settings.domStorageEnabled = true
+    web.settings.setSupportMultipleWindows(false)
+    val loader = WebViewAssetLoader.Builder()
+      .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+    web.webChromeClient = WebChromeClient()
+    web.webViewClient = object : WebViewClient() {
+      override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest) =
+        loader.shouldInterceptRequest(r.url)
+      // منع الخروج إلى يوتيوب: كل انتقال للصفحة الرئيسية خارج ملفاتنا يُلغى
+      override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) =
+        r.isForMainFrame && r.url.host != "appassets.androidplatform.net" ||
+        r.url.scheme == "intent" || r.url.scheme == "vnd.youtube"
+    }
+    web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+    onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else finish() }
+    })
+  }
+  override fun onPause() { web.onPause(); super.onPause() }
+  override fun onResume() { super.onResume(); web.onResume() }
+  override fun onDestroy() { web.destroy(); super.onDestroy() }
+}
+=================================================================
+-->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>المتجر</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0f3d3e;--sun:#f2a30f;--bg:#f3f6f5;--mute:#667a79}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{font-family:Tajawal,system-ui,sans-serif;background:var(--bg);color:#172625;padding-bottom:30px}
+[hidden]{display:none!important}
+header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 14px 14px;border-radius:0 0 22px 22px}
+h1{font-size:22px}
+#banner{background:var(--sun);color:#231700;font-weight:700;border-radius:8px;margin-top:8px;padding:5px;overflow:hidden;white-space:nowrap}
+#banner span{display:inline-block;animation:run 14s linear infinite}
+@keyframes run{from{transform:translateX(-100%)}to{transform:translateX(100vw)}}
+@media(prefers-reduced-motion:reduce){#banner span{animation:none}#banner{white-space:normal}}
+#q{width:100%;font:inherit;border:0;border-radius:14px;padding:11px 14px;margin-top:10px}
+main{max-width:1000px;margin:auto;padding:0 12px}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0;scrollbar-width:none}
+button{font:inherit;font-weight:700;border:0;cursor:pointer;background:#fff;color:var(--ink);border-radius:30px;padding:8px 18px;white-space:nowrap}
+#chips button.on{background:var(--ink);color:#fff}
+#mix{margin-bottom:10px;background:#e2ecea;font-size:14px}
+#grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:640px){#grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:900px){#grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.card{background:#fff;border-radius:18px;padding:0;overflow:hidden;box-shadow:0 3px 12px #0f3d3e14;text-align:right;white-space:normal;display:flex;flex-direction:column}
+.pic{position:relative;display:grid;place-items:center;aspect-ratio:4/5;width:100%;background:linear-gradient(140deg,#dcebe8,#f7ecd4);font-size:42px;font-weight:800;color:#0f3d3e55;overflow:hidden}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.badge{position:absolute;bottom:8px;right:8px;z-index:1;background:#000a;color:#fff;font-size:12px;padding:3px 9px;border-radius:20px}
+.card h3{font-size:15px;padding:9px 10px 2px}
+.price{display:block;color:#a35f00;font-weight:800;font-size:19px;padding:0 10px 10px}
+.sk{aspect-ratio:3/4;border-radius:18px;background:#e1e9e7;animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{to{opacity:.45}}
+#empty{text-align:center;color:var(--mute);padding:60px 10px}
+#veil{position:fixed;inset:0;background:#0008;z-index:10;display:flex;align-items:flex-end;justify-content:center}
+#sheet{background:#fff;width:100%;max-width:560px;max-height:90vh;overflow:auto;border-radius:24px 24px 0 0;padding:14px 14px calc(24px + env(safe-area-inset-bottom))}
+#close{background:#e8efee;margin-bottom:10px}
+#dPic{aspect-ratio:1;border-radius:16px}
+#dPic img{object-fit:contain}
+#sheet h2{margin-top:12px}
+#sheet .price{padding:6px 0;font-size:24px}
+#dDesc{white-space:pre-wrap;line-height:1.7;color:#43565a}
+#dVideo iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;margin-top:14px}
+.slides{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory}#dPic .slides img{position:static;flex:0 0 100%;scroll-snap-align:start}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="name">المتجر</h1>
+  <div id="banner" hidden><span></span></div>
+  <input id="q" type="search" placeholder="ابحث عن منتج" aria-label="بحث">
+</header>
+<main>
+  <nav id="chips"></nav>
+  <button id="mix" hidden>عرض تشكيلة أخرى</button>
+  <div id="grid"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+  <p id="empty" hidden></p>
+</main>
+<div id="veil" hidden>
+  <div id="sheet" role="dialog" aria-modal="true">
+    <button id="close">إغلاق</button>
+    <div class="pic" id="dPic"></div>
+    <h2 id="dTitle"></h2><span class="price" id="dPrice"></span>
+    <p id="dDesc"></p><div id="dVideo"></div>
+  </div>
+</div>
+
+<script>setTimeout(() => { if (!window.appStarted) document.getElementById("grid").textContent = "تعذّر الاتصال. تأكد من الإنترنت ثم أعد فتح التطبيق."; }, 15000);</script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+/* ========= الصق firebaseConfig هنا ========= */
+const firebaseConfig = {
+  apiKey: "AIzaSyBJsjHYddDr85_y2oW9lyMdaxSXOUuJng4",
+  authDomain: "mtgr-7a206.firebaseapp.com",
+  projectId: "mtgr-7a206",
+  storageBucket: "mtgr-7a206.firebasestorage.app",
+  messagingSenderId: "795591334693",
+  appId: "1:795591334693:web:f1df0bca3a587a123e18cc",
+  measurementId: "G-DBVB0KFF3Y"
+};
+/* ========================================== */
+window.appStarted = true;
+const $ = id => document.getElementById(id);
+let cats = [], prods = [], settings = {}, cat = '*', openId = null, rank = {}, ready = false;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+/* يقرأ الحقول الجديدة، ويتحمّل منتجات النسخة السابقة */
+const norm = d => { const x = d.data(); return { ...x, id: d.id, desc: x.desc ?? x.description ?? '', category: x.category ?? x.categoryId ?? '', images: x.images ?? (x.imageUrl ? [x.imageUrl] : []), videoUrl: x.videoUrl ?? x.youtubeUrl ?? '' }; };
+const money = p => `${Number(p.price || 0).toLocaleString('en')} ${settings.currency || ''}`;
+/* الصورة فوق الحرف البديل، وتُحذف إن فشل تحميلها */
+const pic = p => esc((p.title || '؟').charAt(0)) + (p.images[0] ? `<img loading="lazy" src="${esc(p.images[0])}" alt="" onerror="this.remove()">` : '');
+
+function message(text) { $('grid').innerHTML = ''; $('empty').textContent = text; $('empty').hidden = false; }
+
+/* تشكيلة موزعة: منتج من كل فئة بالتناوب، بترتيب عشوائي ثابت حتى الضغط على الخلط */
+function mixed(list) {
+  const r = id => rank[id] ?? (rank[id] = Math.random());
+  const groups = {};
+  list.forEach(p => (groups[p.category || ''] ||= []).push(p));
+  const g = Object.values(groups).map(a => a.sort((x, y) => r(x.id) - r(y.id))).sort((a, b) => r(a[0].id) - r(b[0].id));
+  const out = [];
+  for (let i = 0; out.length < Math.min(20, list.length); i++) g.forEach(a => { if (a[i] && out.length < 20) out.push(a[i]); });
+  return out;
+}
+
+function render() {
+  if (!ready) return;
+  const active = prods.filter(p => p.active);
+  const used = cats.filter(c => active.some(p => p.category === c.id));
+  if (cat !== '*' && !used.some(c => c.id === cat)) cat = '*';
+  $('chips').innerHTML = [{ id: '*', name: 'الكل' }, ...used].map(c => `<button data-c="${c.id}" class="${c.id === cat ? 'on' : ''}">${esc(c.name)}</button>`).join('');
+  const q = $('q').value.trim().toLowerCase();
+  let list;
+  if (q) list = active.filter(p => `${p.title} ${p.desc}`.toLowerCase().includes(q) && (cat === '*' || p.category === cat));
+  else list = cat === '*' ? mixed(active) : active.filter(p => p.category === cat).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  $('mix').hidden = !!q || cat !== '*' || active.length < 2;
+  if (!list.length) return message(q ? 'لا توجد نتائج. جرّب كلمة أخرى.' : 'لا توجد منتجات حالياً.');
+  $('empty').hidden = true;
+  $('grid').innerHTML = list.map(p => `<button class="card" data-id="${p.id}">
+    <span class="pic">${pic(p)}${p.youtubeId ? '<span class="badge">▶ فيديو</span>' : ''}</span>
+    <h3>${esc(p.title)}</h3><span class="price">${esc(money(p))}</span></button>`).join('');
+}
+
+/* ---------- نافذة التفاصيل والفيديو ---------- */
+function stopVideo() {
+  const f = $('dVideo').querySelector('iframe');
+  if (f) f.src = '';
+  $('dVideo').innerHTML = '';
+}
+function loadVideo(id) {
+  if (!/^[\w-]{11}$/.test(id || '')) return stopVideo();
+  if ($('dVideo').dataset.id === id && $('dVideo').firstChild) return;
+  $('dVideo').dataset.id = id;
+  /* sandbox بدون allow-popups يمنع فتح يوتيوب في نافذة خارجية */
+  $('dVideo').innerHTML = `<iframe src="https://www.youtube.com/embed/${id}?rel=0&modestbranding=1&playsinline=1" title="فيديو المنتج" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture"></iframe>`;
+}
+function fill(p) {
+  $('dPic').innerHTML = p.images.length > 1 ? `<div class="slides">${p.images.map(u => `<img src="${esc(u)}" alt="" onerror="this.remove()">`).join('')}</div>` : pic(p);
+  $('dTitle').textContent = p.title;
+  $('dPrice').textContent = money(p);
+  $('dDesc').textContent = p.desc || '';
+  loadVideo(p.youtubeId);
+}
+function hideSheet() {
+  stopVideo(); openId = null; $('veil').hidden = true; document.body.style.overflow = '';
+}
+function closeSheet() { if (history.state?.sheet) history.back(); else hideSheet(); }
+window.addEventListener('popstate', hideSheet);
+$('grid').onclick = e => {
+  const card = e.target.closest('[data-id]'), p = card && prods.find(x => x.id === card.dataset.id);
+  if (!p) return;
+  openId = p.id; fill(p); $('veil').hidden = false; $('sheet').scrollTop = 0; document.body.style.overflow = 'hidden';
+  history.pushState({ sheet: true }, '');
+};
+$('close').onclick = closeSheet;
+$('veil').onclick = e => { if (e.target === $('veil')) closeSheet(); };
+$('chips').onclick = e => {
+  if (!e.target.dataset.c) return;
+  stopVideo(); cat = e.target.dataset.c; render();
+};
+$('mix').onclick = () => { rank = {}; render(); };
+$('q').oninput = render;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopVideo();
+  else if (openId) loadVideo(prods.find(p => p.id === openId)?.youtubeId);
+});
+
+/* ---------- البيانات اللحظية ---------- */
+function start() {
+  const db = getFirestore(initializeApp(firebaseConfig));
+  const got = {};
+  const update = key => { got[key] = true; ready = got.c && got.p; render(); };
+  const fail = () => message('تعذّر تحميل المنتجات. تأكد من الإنترنت ثم أعد المحاولة.');
+  onSnapshot(collection(db, 'categories'), s => { cats = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.order - b.order); update('c'); }, fail);
+  onSnapshot(collection(db, 'products'), s => {
+    prods = s.docs.map(norm);
+    update('p');
+    if (openId) { const p = prods.find(x => x.id === openId && x.active); p ? fill(p) : closeSheet(); }
+  }, fail);
+  onSnapshot(doc(db, 'settings', 'main'), d => {
+    settings = d.data() || {};
+    $('name').textContent = document.title = settings.storeName || 'المتجر';
+    $('banner').hidden = !settings.bannerText;
+    $('banner').firstChild.textContent = settings.bannerText || '';
+    render();
+    const p = prods.find(x => x.id === openId); if (p) $('dPrice').textContent = money(p);
+  }, fail);
+}
+start();
+</script>
+</body>
+</html>
