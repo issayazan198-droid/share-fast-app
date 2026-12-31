@@ -67,20 +67,32 @@ dialog::backdrop{background:#0f3d3e99}
   </nav>
   <section id="products">
     <div class="bar"><button class="add" id="addP">+ منتج جديد</button>
-      <input id="q" placeholder="ابحث باسم المنتج"><select id="fc"></select></div>
+      <button class="alt" data-bulk="show">إظهار المحدد</button><button class="alt" data-bulk="hide">إخفاء المحدد</button><button class="red" data-bulk="del">حذف المحدد</button><button class="alt" data-bulk="price">تعديل أسعار المحدد %</button><input id="q" placeholder="ابحث باسم المنتج"><select id="fc"></select></div>
     <div id="pList">جارٍ التحميل…</div>
   </section>
   <section id="categories" hidden>
     <div class="bar"><button class="add" id="addC">+ فئة جديدة</button></div>
-    <div id="cList"></div>
+    <div id="cList"></div><input type="file" id="rowFile" accept="image/*" hidden>
   </section>
   <section id="settings" hidden>
     <form id="sForm" class="box">
       <label>اسم المتجر</label><input id="storeName">
       <label>العملة</label><input id="currency" placeholder="ل.س / $">
       <label>نص شريط الإعلان</label><input id="bannerText">
+      <label>رقم واتساب للطلبات (مع رمز الدولة)</label><input id="whatsapp" dir="ltr" placeholder="9639xxxxxxxx">
+      <label>اللون الرئيسي</label><input id="accent" type="color" style="height:46px">
+      <label>مظهر المتجر</label><select id="mode"><option value="light">فاتح</option><option value="dark">غامق</option></select>
+      <label><input type="checkbox" id="closed" style="width:auto"> إغلاق المتجر مؤقتاً</label>
       <p style="margin-top:14px"><button>حفظ الإعدادات</button></p>
     </form>
+    <div class="box" style="margin-top:12px">
+      <h3>صور الواجهة الرئيسية</h3><small>تظهر أعلى المتجر وتتبدّل تلقائياً. إذا كانت فارغة لا يظهر أي بانر.</small>
+      <div id="slideList"></div>
+      <label>رابط صورة مباشر</label><input id="sUrl" dir="ltr" placeholder="https://...">
+      <label>أو ارفع صورة من الجهاز</label><input id="sFile" type="file" accept="image/*">
+      <label>عنوان على الصورة (اختياري)</label><input id="sTitle">
+      <p style="margin-top:12px"><button type="button" class="add" id="sAdd">+ إضافة للواجهة</button></p>
+    </div>
     <div class="box" style="margin-top:12px">
       <h3>النسخ الاحتياطي</h3><small>الاستيراد يضيف ويحدّث ولا يحذف أي شيء.</small>
       <p class="bar" style="margin-top:10px"><button id="exp">تصدير JSON</button><button class="alt" id="imp">استيراد JSON</button></p>
@@ -96,14 +108,17 @@ dialog::backdrop{background:#0f3d3e99}
   <label>الاسم</label><input id="title" required>
   <label>الوصف</label><textarea id="desc" rows="3"></textarea>
   <label>السعر</label><input id="price" type="number" min="0" step="any" required>
+  <label>السعر قبل الخصم (اختياري، لإظهار العرض)</label><input id="oldPrice" type="number" min="0" step="any">
   <label>الفئة</label><select id="category"></select>
-  <label>الصور (الصق رابطاً مباشراً، ويمكن إضافة أكثر من صورة)</label><input id="imgUrl" dir="ltr" placeholder="https://...">
+  <label>الصور (الصق رابطاً مباشراً، أول صورة هي الرئيسية، والباقي تظهر بجانب الفيديو)</label><input id="imgUrl" dir="ltr" placeholder="https://...">
   <label>أو ارفع صوراً من الجهاز (تُضغط تلقائياً)</label><input id="imgFile" type="file" accept="image/*" multiple>
   <div id="imgPv"></div>
   <button type="button" class="red" id="clrImg">مسح كل الصور</button>
-  <label>رابط فيديو يوتيوب</label><input id="videoUrl" dir="ltr" placeholder="https://youtu.be/...">
+  <label>رابط الفيديو (يوتيوب أو ملف mp4 مباشر)</label><input id="videoUrl" dir="ltr" placeholder="https://youtu.be/...">
   <div class="pv" id="vidPv"></div>
   <button type="button" class="red" id="clrVid">مسح الفيديو</button>
+  <label><input type="checkbox" id="featured" style="width:auto"> منتج مميز (يظهر في الواجهة)</label>
+  <label><input type="checkbox" id="soldOut" style="width:auto"> نفدت الكمية</label>
   <p class="bar" style="margin-top:16px"><button id="saveP">حفظ المنتج</button><button type="button" class="alt" id="cancelP">إلغاء</button></p>
 </form>
 </dialog>
@@ -113,6 +128,9 @@ dialog::backdrop{background:#0f3d3e99}
   <h3 id="cHead"></h3>
   <label>اسم الفئة</label><input id="cName" required>
   <label>الترتيب</label><input id="cOrder" type="number" required>
+  <label>صورة الفئة (رابط مباشر)</label><input id="cImage" dir="ltr" placeholder="https://...">
+  <label>أو ارفع من الجهاز</label><input id="cFile" type="file" accept="image/*">
+  <div id="cPv"></div><button type="button" class="red" id="cClr">مسح الصورة</button>
   <p class="bar" style="margin-top:16px"><button>حفظ الفئة</button><button type="button" class="alt" id="cancelC">إلغاء</button></p>
 </form>
 </dialog>
@@ -182,7 +200,10 @@ onAuthStateChanged(auth, user => {
     onSnapshot(collection(db, 'products'), s => { prods = s.docs.map(norm).sort((a, b) => (b.createdAt?.seconds || 9e12) - (a.createdAt?.seconds || 9e12)); render(); }, fail),
     onSnapshot(ref('settings', 'main'), d => {
       settings = d.data() || {};
-      ['storeName', 'currency', 'bannerText'].forEach(k => { if (document.activeElement !== $(k)) $(k).value = settings[k] || ''; });
+      const v = { mode: 'light', ...settings, whatsapp: settings.whatsapp || '963981991429', accent: settings.accent && settings.accent !== '#ff4d6d' ? settings.accent : '#ff7a00' };
+      renderSlides();
+      ['storeName', 'currency', 'bannerText', 'whatsapp', 'accent', 'mode'].forEach(k => { if (document.activeElement !== $(k)) $(k).value = v[k] || ''; });
+      $('closed').checked = !!settings.closed;
       render();
     }, fail)
   );
@@ -197,17 +218,33 @@ function render() {
   $('fc').innerHTML = '<option value="*">كل الفئات</option>' + options(); $('fc').value = f;
   if ($('fc').selectedIndex < 0) $('fc').value = '*';
   renderProducts();
-  $('cList').innerHTML = cats.map(c => `<div class="box row" data-id="${c.id}"><div class="grow"><b>${esc(c.name)}</b><br><small>الترتيب ${c.order}، عدد المنتجات ${prods.filter(p => p.category === c.id).length}</small></div>
-    <button class="alt" data-a="editC">${EDIT} تعديل</button><button class="red" data-a="delC">${DEL} حذف</button></div>`).join('') || '<p class="box">أضف أول فئة.</p>';
+  $('cList').innerHTML = cats.map(c => `<div class="box row" data-id="${c.id}">${c.image ? `<img class="thumb" src="${esc(c.image)}" alt="">` : '<span class="thumb"></span>'}<div class="grow"><b>${esc(c.name)}</b><br><small>الترتيب ${c.order}، عدد المنتجات ${prods.filter(p => p.category === c.id).length}</small></div>
+    <input class="cu" dir="ltr" style="flex:1 0 100%" placeholder="الصق رابط صورة الفئة هنا" aria-label="رابط صورة الفئة"><button class="add" data-a="imgC">${c.image ? 'تغيير الصورة' : 'إضافة صورة'}</button>${c.image ? '<button class="red" data-a="noImgC">حذف الصورة</button>' : ''}<button class="alt" data-a="editC">${EDIT} تعديل</button><button class="red" data-a="delC">${DEL} حذف</button></div>`).join('') || '<p class="box">أضف أول فئة.</p>';
 }
+const picked = new Set();
+document.addEventListener('change', e => { if (e.target.matches('.sel')) picked[e.target.checked ? 'add' : 'delete'](e.target.value); });
+document.addEventListener('click', async e => {
+  const k = e.target.dataset?.bulk; if (!k) return;
+  const list = prods.filter(p => picked.has(p.id));
+  if (!list.length) return toast('حدّد منتجات أولاً', true);
+  let pct = 0;
+  if (k === 'del' && !await confirmBox(`حذف ${list.length} منتج نهائياً؟`)) return;
+  if (k === 'price') {
+    pct = Number(prompt('نسبة التغيير، مثال: 10 للزيادة أو -10 للتخفيض'));
+    if (!pct || pct <= -100) return;
+  }
+  run(batched(list.map(p => b => k === 'del' ? b.delete(ref('products', p.id)) : b.update(ref('products', p.id), k === 'price' ? { price: Math.round(p.price * (100 + pct)) / 100 } : { active: k === 'show' }))), 'تم تنفيذ العملية');
+  picked.clear();
+});
 function renderProducts() {
   const q = $('q').value.trim().toLowerCase(), f = $('fc').value;
   const list = prods.filter(p => (f === '*' || (p.category || '') === f) && (p.title || '').toLowerCase().includes(q));
   $('pList').innerHTML = list.map(p => `<div class="box row" data-id="${p.id}">
+    <input type="checkbox" class="sel" value="${p.id}" style="width:auto" ${picked.has(p.id) ? 'checked' : ''} aria-label="تحديد">
     ${p.images[0] ? `<img class="thumb" src="${esc(p.images[0])}" alt="">` : '<span class="thumb"></span>'}
     <div class="grow"><b>${esc(p.title)}</b><br><small>${esc(catName(p.category))}، ${p.price} ${esc(settings.currency)}</small></div>
     <button class="sw ${p.active ? 'on' : ''}" data-a="toggle" aria-label="إظهار أو إخفاء" aria-pressed="${!!p.active}"><i></i></button>
-    <button class="alt" data-a="editP" aria-label="تعديل">${EDIT}</button><button class="red" data-a="delP" aria-label="حذف">${DEL}</button></div>`).join('') || '<p class="box">لا توجد منتجات هنا.</p>';
+    <button class="alt" data-a="star">${p.featured ? '★' : '☆'}</button><button class="alt" data-a="copy">نسخ</button><button class="alt" data-a="editP" aria-label="تعديل">${EDIT}</button><button class="red" data-a="delP" aria-label="حذف">${DEL}</button></div>`).join('') || '<p class="box">لا توجد منتجات هنا.</p>';
 }
 $('q').oninput = renderProducts; $('fc').onchange = renderProducts;
 document.querySelector('nav').onclick = e => {
@@ -223,7 +260,11 @@ $('app').addEventListener('click', async e => {
   const p = prods.find(x => x.id === id), c = cats.find(x => x.id === id);
   if (a === 'toggle') run(updateDoc(ref('products', id), { active: !p.active }), p.active ? 'تم إخفاء المنتج' : 'تم إظهار المنتج');
   if (a === 'editP') openProduct(p);
+  if (a === 'star') run(updateDoc(ref('products', id), { featured: !p.featured }), 'تم التحديث');
+  if (a === 'copy') { const { id: _, ...d } = p; run(addDoc(collection(db, 'products'), { ...d, title: p.title + ' (نسخة)', active: false, createdAt: now() }), 'تم النسخ كمنتج مخفي'); }
   if (a === 'editC') openCategory(c);
+  if (a === 'imgC') { $('rowFile').dataset.cat = id; $('rowFile').click(); }
+  if (a === 'noImgC') run(updateDoc(ref('categories', id), { image: '' }), 'تم حذف صورة الفئة');
   if (a === 'delP' && await confirmBox(`حذف "${p.title}" نهائياً؟`)) run(deleteDoc(ref('products', id)), 'تم حذف المنتج');
   if (a === 'delC') {
     const inside = prods.filter(x => x.category === id);
@@ -248,15 +289,65 @@ async function batched(ops) {
 function openCategory(c) {
   editC = c?.id || null; $('cHead').textContent = c ? 'تعديل الفئة' : 'فئة جديدة';
   $('cName').value = c?.name || ''; $('cOrder').value = c?.order ?? Math.max(0, ...cats.map(x => x.order || 0)) + 1;
-  $('cDlg').showModal();
+  $('cImage').value = c?.image || ''; $('cFile').value = ''; catPreview(); $('cDlg').showModal();
 }
 $('addC').onclick = () => openCategory();
 $('cancelC').onclick = () => $('cDlg').close();
 $('cForm').onsubmit = e => {
   e.preventDefault();
-  const data = { name: $('cName').value.trim(), order: Number($('cOrder').value) };
+  const data = { name: $('cName').value.trim(), order: Number($('cOrder').value), image: direct($('cImage').value) };
   run(editC ? updateDoc(ref('categories', editC), data) : addDoc(collection(db, 'categories'), { ...data, createdAt: now() }), 'تم حفظ الفئة');
   $('cDlg').close();
+};
+
+/* ---------- صورة الفئة وصور الواجهة ---------- */
+function catPreview() {
+  const u = $('cImage').value.trim();
+  $('cClr').hidden = !u;
+  $('cPv').innerHTML = u ? `<img src="${esc(u)}" alt="معاينة" style="width:90px;height:90px;border-radius:50%;object-fit:cover;margin:8px 0">` : '';
+}
+$('cImage').oninput = catPreview;
+$('cClr').onclick = () => { $('cImage').value = $('cFile').value = ''; catPreview(); };
+$('cFile').onchange = async () => {
+  try { $('cImage').value = await compress($('cFile').files[0]); catPreview(); } catch { toast('تعذّرت قراءة الصورة', true); }
+};
+$('rowFile').onchange = async () => {
+  const file = $('rowFile').files[0]; if (!file) return;
+  try { run(updateDoc(ref('categories', $('rowFile').dataset.cat), { image: await compress(file) }), 'تم حفظ صورة الفئة'); }
+  catch { toast('تعذّرت قراءة الصورة', true); }
+  $('rowFile').value = '';
+};
+/* روابط صفحات GitHub تُحوّل تلقائياً لرابط الصورة المباشر */
+const direct = u => u.trim().replace(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^?]+).*$/, 'https://raw.githubusercontent.com/$1/$2/$3');
+$('cList').addEventListener('change', e => {
+  if (!e.target.matches('.cu')) return;
+  const url = direct(e.target.value), id = e.target.closest('[data-id]').dataset.id;
+  if (!url) return;
+  const test = new Image();
+  test.onload = () => run(updateDoc(ref('categories', id), { image: url }), 'تم حفظ صورة الفئة');
+  test.onerror = () => toast('الرابط ليس صورة مباشرة. انسخ رابط الصورة نفسها (ينتهي غالباً بـ jpg أو png)', true);
+  test.src = url;
+});
+function renderSlides() {
+  $('slideList').innerHTML = (settings.slides || []).map((s, i) => `<div class="row" style="margin-top:8px"><img class="thumb" style="width:110px" src="${esc(s.image)}" alt=""><span class="grow">${esc(s.title || 'بدون عنوان')}</span>
+    ${i ? `<button type="button" class="alt" data-up="${i}" aria-label="تقديم">↑</button>` : ''}<button type="button" class="red" data-rm="${i}">حذف</button></div>`).join('');
+}
+function saveSlides(slides, ok) {
+  if (new TextEncoder().encode(JSON.stringify(slides)).length > 900000) return toast('حجم الصور كبير، استخدم روابط أو احذف بعضها', true);
+  run(setDoc(ref('settings', 'main'), { slides }, { merge: true }), ok);
+}
+$('slideList').onclick = e => {
+  const { up, rm } = e.target.dataset, list = [...(settings.slides || [])];
+  if (rm !== undefined) { list.splice(+rm, 1); saveSlides(list, 'تم حذف الصورة'); }
+  if (up !== undefined) { list.splice(up - 1, 0, ...list.splice(+up, 1)); saveSlides(list, 'تم الترتيب'); }
+};
+$('sAdd').onclick = async () => {
+  let image = $('sUrl').value.trim();
+  const file = $('sFile').files[0];
+  try { if (file) image = await compress(file); } catch { return toast('تعذّرت قراءة الصورة', true); }
+  if (!image) return toast('أضف رابطاً أو اختر صورة', true);
+  saveSlides([...(settings.slides || []), { image, title: $('sTitle').value.trim() }], 'تمت الإضافة');
+  $('sUrl').value = $('sFile').value = $('sTitle').value = '';
 };
 
 /* ---------- المنتجات ---------- */
@@ -299,17 +390,18 @@ async function compress(file) {
   } while (out.length > 180000 && side > 200);
   return out;
 }
+const isFile = u => /^https:\/\/\S+(\.(mp4|webm)(\?\S*)?$|\/video\/upload\/)/i.test(u || '');
 function previewVideo() {
   const url = $('videoUrl').value.trim(), id = youtubeId(url);
   $('clrVid').hidden = !url;
-  $('vidPv').innerHTML = !url ? '' : id ? `<iframe src="https://www.youtube.com/embed/${id}?rel=0&modestbranding=1&playsinline=1" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><small>المعرّف: ${id}. إذا فتحت الملف من الجهاز مباشرة فقد لا تعمل المعاينة.</small>`
-    : '<p class="warn">هذا ليس رابط فيديو يوتيوب صالحاً.</p>';
+  $('vidPv').innerHTML = !url ? '' : isFile(url) ? `<video src="${esc(url)}" controls style="width:100%;max-height:220px;margin-top:8px"></video>` : id ? `<iframe src="https://www.youtube.com/embed/${id}?rel=0&modestbranding=1&playsinline=1" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><small>المعرّف: ${id}. إذا فتحت الملف من الجهاز مباشرة فقد لا تعمل المعاينة.</small>`
+    : '<p class="warn">الصق رابط يوتيوب، أو رابط ملف mp4 مباشر يبدأ بـ https.</p>';
 }
 function openProduct(p) {
   editP = p?.id || null; $('pHead').textContent = p ? 'تعديل المنتج' : 'منتج جديد';
   $('category').innerHTML = options();
-  ['title', 'desc', 'price', 'category', 'videoUrl'].forEach(k => $(k).value = p?.[k] ?? '');
-  imgs = [...(p?.images || [])]; $('imgUrl').value = $('imgFile').value = ''; previewImage(); previewVideo(); $('pDlg').showModal();
+  ['title', 'desc', 'price', 'oldPrice', 'category', 'videoUrl'].forEach(k => $(k).value = p?.[k] ?? '');
+  imgs = [...(p?.images || [])]; $('imgUrl').value = $('imgFile').value = ''; $('featured').checked = !!p?.featured; $('soldOut').checked = !!p?.soldOut; previewImage(); previewVideo(); $('pDlg').showModal();
 }
 $('addP').onclick = () => openProduct();
 $('cancelP').onclick = () => $('pDlg').close();
@@ -334,10 +426,10 @@ $('pForm').onsubmit = e => {
   e.preventDefault();
   if (!addUrl()) return;
   const url = $('videoUrl').value.trim(), vid = youtubeId(url);
-  if (url && !vid) return toast('صحّح رابط يوتيوب أو امسحه', true);
+  if (url && !vid && !isFile(url)) return toast('صحّح رابط الفيديو أو امسحه', true);
   const data = {
-    title: $('title').value.trim(), desc: $('desc').value.trim(), price: Number($('price').value),
-    category: $('category').value, images: [...imgs], videoUrl: url, youtubeId: vid
+    title: $('title').value.trim(), desc: $('desc').value.trim(), price: Number($('price').value), oldPrice: Number($('oldPrice').value) || 0,
+    category: $('category').value, images: [...imgs], videoUrl: url, youtubeId: vid, featured: $('featured').checked, soldOut: $('soldOut').checked
   };
   if (new TextEncoder().encode(JSON.stringify(data)).length > 900000) return toast('حجم الصور كبير، احذف بعضها أو استخدم روابط', true);
   run(editP ? updateDoc(ref('products', editP), data) : addDoc(collection(db, 'products'), { ...data, active: true, createdAt: now() }), 'تم حفظ المنتج');
@@ -347,7 +439,7 @@ $('pForm').onsubmit = e => {
 /* ---------- الإعدادات والنسخ الاحتياطي ---------- */
 $('sForm').onsubmit = e => {
   e.preventDefault();
-  run(setDoc(ref('settings', 'main'), { storeName: $('storeName').value.trim(), currency: $('currency').value.trim(), bannerText: $('bannerText').value.trim(), updatedAt: now() }), 'تم حفظ الإعدادات');
+  run(setDoc(ref('settings', 'main'), { storeName: $('storeName').value.trim(), currency: $('currency').value.trim(), bannerText: $('bannerText').value.trim(), whatsapp: $('whatsapp').value.trim(), accent: $('accent').value, mode: $('mode').value, closed: $('closed').checked, updatedAt: now() }, { merge: true }), 'تم حفظ الإعدادات');
 };
 $('exp').onclick = () => {
   const json = JSON.stringify({ categories: cats, products: prods, settings }, (k, v) => v && v.seconds !== undefined && v.nanoseconds !== undefined ? { _ms: v.seconds * 1000 } : v, 2);
