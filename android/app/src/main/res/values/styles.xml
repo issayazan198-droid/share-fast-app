@@ -1,0 +1,8 @@
+<resources>
+  <style name="App" parent="android:Theme.Material.Light.NoActionBar"/>
+  <style name="Splash" parent="Theme.SplashScreen">
+    <item name="windowSplashScreenBackground">#FFFFFF</item>
+    <item name="windowSplashScreenAnimatedIcon">@mipmap/ic</item>
+    <item name="postSplashScreenTheme">@style/App</item>
+  </style>
+</resources>

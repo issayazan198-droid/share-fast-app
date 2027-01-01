@@ -1,0 +1,41 @@
+plugins { id 'com.android.application' }
+
+def ks = System.getenv('KEYSTORE_FILE')
+
+android {
+    namespace 'com.issayazan.shop'
+    compileSdk 36
+    defaultConfig {
+        minSdk 24
+        targetSdk 36
+        versionCode 4
+        versionName '2.0'
+    }
+    flavorDimensions 'app'
+    productFlavors {
+        store { dimension 'app'; applicationId 'com.issayazan.store' }
+        admin { dimension 'app'; applicationId 'com.issayazan.storeadmin' }
+    }
+    if (ks) {
+        signingConfigs {
+            release {
+                storeFile file(ks)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias 'store'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+        buildTypes { release { signingConfig signingConfigs.release } }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { checkReleaseBuilds false }
+}
+
+dependencies {
+    implementation 'androidx.activity:activity:1.13.0'
+    implementation 'androidx.webkit:webkit:1.16.0'
+    implementation 'androidx.core:core-splashscreen:1.2.0'
+}
